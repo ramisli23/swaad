@@ -1,0 +1,216 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  VOLUNTEER
+  NGO
+  HOSPITAL
+  TRAINER
+  MENTOR
+  STARTUP_FOUNDER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum IncidentStatus {
+  PENDING
+  DEPLOYED
+  RESOLVED
+}
+
+enum BloodRequestStatus {
+  URGENT
+  FULFILLED
+  CLOSED
+}
+
+enum EventCategory {
+  TREE_PLANTING
+  CLEANUP
+  CHARITY
+  TRAINING
+  EMERGENCY
+}
+
+enum CourseCategory {
+  PROGRAMMING
+  AI
+  ENTREPRENEURSHIP
+  MARKETING
+  SOFT_SKILLS
+}
+
+enum StartupStatus {
+  SUBMITTED
+  MENTOR_ASSIGNED
+  MILESTONE_ACTIVE
+  INVESTOR_MATCHED
+  GRADUATED
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  name         String
+  role         Role      @default(VOLUNTEER)
+  phone        String?
+  wilaya       String    // Algeria has 58 wilayas (e.g., Alger, Oran, Constantine, Ghardaia, etc.)
+  avatarUrl    String?
+  joinedAt     DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relations
+  volunteerProfile    VolunteerProfile?
+  bloodDonorProfile   BloodDonor?
+  startupFounder      StartupProject[]   @relation("FounderProjects")
+  mentorProjects      StartupProject[]   @relation("MentorProjects")
+  organizedEvents     Event[]            @relation("OrganizerEvents")
+  notifications       Notification[]
+  eventRegistrations  EventRegistration[]
+  courseProgress      CourseProgress[]
+}
+
+model VolunteerProfile {
+  id                  String   @id @default(uuid())
+  userId              String   @unique
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skills              String[] // e.g., ["First Aid", "Rescue", "AI", "Teaching"]
+  availability        String   // e.g., "Saturdays", "Full-time", "On-call"
+  points              Int      @default(0)
+  level               Int      @default(1)
+  badges              String[] // e.g., ["FIRST_RESPONDER", "HERO_DONOR", "GREEN_GUARD"]
+  completedTasksCount Int      @default(0)
+}
+
+model BloodDonor {
+  id            String    @id @default(uuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bloodType     String    // e.g., "A+", "O-", "B+"
+  isAvailable   Boolean   @default(true)
+  lastDonatedAt DateTime?
+}
+
+model Incident {
+  id          String         @id @default(uuid())
+  title       String
+  description String
+  location    String
+  wilaya      String
+  latitude    Float?
+  longitude   Float?
+  type        String         // e.g., "Forest Fire", "Flood", "Medical Assistance", "Earthquake"
+  status      IncidentStatus @default(PENDING)
+  reportedBy  String
+  reporterPhone String
+  reportedAt  DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  deployedVolunteers Int     @default(0)
+}
+
+model BloodRequest {
+  id            String             @id @default(uuid())
+  hospitalName  String
+  bloodType     String
+  unitsNeeded   Int
+  wilaya        String
+  contactPhone  String
+  status        BloodRequestStatus @default(URGENT)
+  details       String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+}
+
+model Event {
+  id             String        @id @default(uuid())
+  title          String
+  description    String
+  category       EventCategory
+  date           DateTime
+  location       String
+  wilaya         String
+  organizerId    String
+  organizer      User          @relation("OrganizerEvents", fields: [organizerId], references: [id])
+  registeredCount Int          @default(0)
+  maxAttendees   Int?
+  pointsReward   Int           @default(50)
+  createdAt      DateTime      @default(now())
+
+  registrations  EventRegistration[]
+}
+
+model EventRegistration {
+  id        String   @id @default(uuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attended  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@unique([eventId, userId])
+}
+
+model Course {
+  id          String         @id @default(uuid())
+  title       String
+  description String
+  category    CourseCategory
+  lessons     Json           // JSON array of lessons: [{ id, title, videoUrl, duration }]
+  duration    String         // e.g., "3 hours"
+  difficulty  String         // e.g., "Beginner", "Intermediate"
+  certificate Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+
+  progresses  CourseProgress[]
+}
+
+model CourseProgress {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  completedLessons String[] // Array of completed lesson IDs
+  isFinished  Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, courseId])
+}
+
+model StartupProject {
+  id          String        @id @default(uuid())
+  title       String
+  description String
+  industry    String        // e.g., "Fintech", "AgriTech", "HealthTech", "CleanTech"
+  founderId   String
+  founder     User          @relation("FounderProjects", fields: [founderId], references: [id])
+  mentorId    String?
+  mentor      User?         @relation("MentorProjects", fields: [mentorId], references: [id])
+  status      StartupStatus @default(SUBMITTED)
+  milestones  Json          // JSON array of milestones: [{ id, title, status: "pending" | "done", date }]
+  pitchDeck   String?       // URL
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   // "EMERGENCY" | "EVENT" | "ACADEMY" | "STARTUP" | "BLOOD"
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}

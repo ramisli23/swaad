@@ -1,0 +1,6 @@
+{
+  "name": "Sawaed DZ",
+  "description": "Sawaed DZ (سواعد الجزائر) - National Volunteer and Disaster Response Network for Algeria connecting volunteers, NGOs, hospitals, and young entrepreneurs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
